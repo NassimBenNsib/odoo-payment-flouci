@@ -1,6 +1,6 @@
 {
     'name': "Payment Provider: Flouci",
-    'version': '18.0.1.0.0',
+    'version': '17.0.1.0.0',
     'category': 'Accounting/Payment Providers',
     'sequence': 350,
     'summary': "Take payments in Tunisia with Flouci: the Flouci wallet and bank cards, in TND.",

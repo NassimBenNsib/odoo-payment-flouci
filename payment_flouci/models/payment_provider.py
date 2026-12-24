@@ -6,8 +6,6 @@ from werkzeug.urls import url_join
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
-from odoo.addons.payment import utils as payment_utils
-from odoo.addons.payment.const import REPORT_REASONS_MAPPING
 from odoo.addons.payment_flouci import const
 
 
@@ -76,21 +74,12 @@ class PaymentProvider(models.Model):
         return const.DEFAULT_PAYMENT_METHOD_CODES
 
     @api.model
-    def _get_compatible_providers(self, *args, is_validation=False, report=None, **kwargs):
+    def _get_compatible_providers(self, *args, is_validation=False, **kwargs):
         """Override of `payment` to hide Flouci for validation operations: Flouci cannot save
         payment details, so it cannot authorize an amount of zero."""
-        providers = super()._get_compatible_providers(
-            *args, is_validation=is_validation, report=report, **kwargs
-        )
+        providers = super()._get_compatible_providers(*args, is_validation=is_validation, **kwargs)
         if is_validation:
-            unfiltered_providers = providers
             providers = providers.filtered(lambda p: p.code != 'flouci')
-            payment_utils.add_to_report(
-                report,
-                unfiltered_providers - providers,
-                available=False,
-                reason=REPORT_REASONS_MAPPING['validation_not_supported'],
-            )
         return providers
 
     # === REQUEST HELPERS === #
@@ -137,7 +126,7 @@ class PaymentProvider(models.Model):
     def _flouci_error_message(self, content):
         """Return Flouci's error message from an answer, or None if it reports no error."""
         if not isinstance(content, dict):
-            return self.env._("Unexpected answer from Flouci.")
+            return _("Unexpected answer from Flouci.")
         if isinstance(content.get('detail'), str):
             return content['detail']
         sources = [content]
@@ -150,5 +139,5 @@ class PaymentProvider(models.Model):
                 code = source.get('code') if isinstance(source.get('code'), str) else None
                 if message and code:
                     return f"{message} ({code})"
-                return message or code or self.env._("Flouci reported an error (%s).", status)
+                return message or code or _("Flouci reported an error (%s).", status)
         return None
