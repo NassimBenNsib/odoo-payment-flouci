@@ -1,11 +1,17 @@
+import logging
+
+import requests
+from werkzeug.urls import url_join
+
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
-from odoo.tools.urls import urljoin as url_join
 
 from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.const import REPORT_REASONS_MAPPING
 from odoo.addons.payment_flouci import const
 
+
+_logger = logging.getLogger(__name__)
 
 class PaymentProvider(models.Model):
     _inherit = 'payment.provider'
@@ -38,10 +44,11 @@ class PaymentProvider(models.Model):
              "Flouci's default (1200).",
     )
 
-    _flouci_session_timeout_range = models.Constraint(
+    _sql_constraints = [(
+        'flouci_session_timeout_range',
         'CHECK(flouci_session_timeout >= 0 AND flouci_session_timeout <= 7200)',
         "The Flouci payment lifespan must be between 0 and 7200 seconds.",
-    )
+    )]
 
     # === COMPUTE METHODS === #
 
@@ -88,20 +95,40 @@ class PaymentProvider(models.Model):
 
     # === REQUEST HELPERS === #
 
-    def _build_request_url(self, endpoint, **kwargs):
-        """Override of `payment` to use the Flouci API."""
-        if self.code != 'flouci':
-            return super()._build_request_url(endpoint, **kwargs)
-        return url_join(const.API_URL, endpoint)
+    def _flouci_make_request(self, method, endpoint, json=None):
+        """Send a request to the Flouci API with the app's key pair.
 
-    def _build_request_headers(self, *args, **kwargs):
-        """Override of `payment` to authenticate with the app's key pair."""
-        if self.code != 'flouci':
-            return super()._build_request_headers(*args, **kwargs)
+        Note: self.ensure_one()
+
+        :param str method: The HTTP method of the request.
+        :param str endpoint: The endpoint, relative to the API address.
+        :param dict json: The JSON body of the request.
+        :return: The JSON content of the answer.
+        :raise ValidationError: If Flouci cannot be reached or reports an error, even inside a
+                                successful answer.
+        """
+        self.ensure_one()
+        url = url_join(const.API_URL, endpoint)
         provider_sudo = self.sudo()
-        return {
+        headers = {
             'Authorization': f'Bearer {provider_sudo.flouci_public_key}:{provider_sudo.flouci_private_key}',
         }
+        try:
+            response = requests.request(method, url, json=json, headers=headers, timeout=10)
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+            _logger.exception("Unable to reach Flouci at %s.", url)
+            raise ValidationError(_("Could not establish the connection to the payment provider."))
+        try:
+            content = response.json()
+        except ValueError:
+            content = None
+        if not response.ok:
+            error = (self._flouci_error_message(content) if content is not None else None) or response.text
+        else:
+            error = self._flouci_error_message(content)
+        if error:
+            raise ValidationError(_("The payment provider rejected the request.\n%s", error))
+        return content
 
     def _flouci_error_message(self, content):
         """Return Flouci's error message from an answer, or None if it reports no error."""
@@ -121,26 +148,3 @@ class PaymentProvider(models.Model):
                     return f"{message} ({code})"
                 return message or code or self.env._("Flouci reported an error (%s).", status)
         return None
-
-    def _parse_response_error(self, response):
-        """Override of `payment` to read Flouci's error message."""
-        if self.code != 'flouci':
-            return super()._parse_response_error(response)
-        try:
-            content = response.json()
-        except ValueError:
-            return response.text
-        return self._flouci_error_message(content) or response.text
-
-    def _parse_response_content(self, response, **kwargs):
-        """Override of `payment` to raise the errors Flouci reports inside a successful answer."""
-        if self.code != 'flouci':
-            return super()._parse_response_content(response, **kwargs)
-        try:
-            content = response.json()
-        except ValueError:
-            content = None
-        error = self._flouci_error_message(content)
-        if error:
-            raise ValidationError(_("The payment provider rejected the request.\n%s", error))
-        return content

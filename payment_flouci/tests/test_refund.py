@@ -6,7 +6,7 @@ from odoo.tools import mute_logger
 
 from odoo.addons.payment_flouci.tests.common import FlouciCommon
 
-SEND = 'odoo.addons.payment.models.payment_provider.PaymentProvider._send_api_request'
+SEND = 'odoo.addons.payment_flouci.models.payment_provider.PaymentProvider._flouci_make_request'
 
 
 @tagged('post_install', '-at_install')

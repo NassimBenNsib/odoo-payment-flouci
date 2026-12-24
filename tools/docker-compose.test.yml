@@ -1,4 +1,4 @@
-# Runs the module's tests in a throwaway Odoo 19 and PostgreSQL.
+# Runs the module's tests in a throwaway Odoo 18 and PostgreSQL.
 #   docker compose -f tools/docker-compose.test.yml run --rm odoo
 services:
   db:
@@ -10,7 +10,7 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
   odoo:
-    image: odoo:19.0
+    image: odoo:18.0
     depends_on:
       - db
     volumes:

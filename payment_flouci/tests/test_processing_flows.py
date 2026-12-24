@@ -1,4 +1,5 @@
 import time
+from urllib.parse import urlencode
 from unittest.mock import patch
 
 from odoo.exceptions import ValidationError
@@ -9,7 +10,7 @@ from odoo.addons.payment.tests.http_common import PaymentHttpCommon
 from odoo.addons.payment_flouci.controllers.main import FlouciController
 from odoo.addons.payment_flouci.tests.common import FlouciCommon
 
-SEND = 'odoo.addons.payment.models.payment_provider.PaymentProvider._send_api_request'
+SEND = 'odoo.addons.payment_flouci.models.payment_provider.PaymentProvider._flouci_make_request'
 CONTROLLER_LOG = 'odoo.addons.payment_flouci.controllers.main'
 
 
@@ -19,7 +20,8 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
     def _get(self, route, params, signature=None):
         url = self._build_url(route)
         headers = {'X-Flouci-Signature': signature} if signature else {}
-        return self.url_open(url, params=params, headers=headers)
+        # Odoo 18's url_open takes no query parameters: pass them in the URL.
+        return self.url_open(f'{url}?{urlencode(params)}', headers=headers)
 
     # === Customer return === #
 

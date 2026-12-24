@@ -1,10 +1,16 @@
-from unittest.mock import MagicMock
+import re
+from unittest.mock import MagicMock, patch
+
+import requests
 
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from odoo.addons.payment_flouci import const
 from odoo.addons.payment_flouci.tests.common import FlouciCommon
+
+REQUEST = 'odoo.addons.payment_flouci.models.payment_provider.requests.request'
 
 
 @tagged('post_install', '-at_install')
@@ -25,24 +31,44 @@ class TestPaymentProvider(FlouciCommon):
         )
         self.assertNotIn(self.flouci, providers)
 
+    def test_flouci_is_the_default_payment_method(self):
+        self.assertEqual(self.flouci._get_default_payment_method_codes(), {'flouci'})
+
+    def test_full_refunds_are_supported(self):
+        self.assertEqual(self.flouci.support_refund, 'full_only')
+
+    # === REQUEST HELPER === #
+
+    def _response(self, content=None, status=200, text=''):
+        response = MagicMock(ok=status < 400, status_code=status, text=text)
+        if content is ValueError:
+            response.json.side_effect = ValueError
+        else:
+            response.json.return_value = content
+        return response
+
     def test_one_api_address_for_test_and_live(self):
-        self.assertEqual(self.flouci._build_request_url('generate_payment'), const.API_URL + 'generate_payment')
-        self.flouci.state = 'enabled'
-        self.assertEqual(self.flouci._build_request_url('generate_payment'), const.API_URL + 'generate_payment')
+        for state in ('test', 'enabled'):
+            self.flouci.state = state
+            with patch(REQUEST, return_value=self._response({'success': True})) as request:
+                self.flouci._flouci_make_request('POST', 'generate_payment', json={})
+            self.assertEqual(request.call_args.args[:2], ('POST', const.API_URL + 'generate_payment'))
 
     def test_key_pair_header(self):
-        headers = self.flouci._build_request_headers('POST', 'generate_payment', {})
-        self.assertEqual(headers['Authorization'], 'Bearer test-public-key:test-private-key')
+        with patch(REQUEST, return_value=self._response({'success': True})) as request:
+            self.flouci._flouci_make_request('GET', 'verify_payment/x')
+        self.assertEqual(request.call_args.kwargs['headers']['Authorization'], 'Bearer test-public-key:test-private-key')
+        self.assertEqual(request.call_args.kwargs['timeout'], 10)
 
     def test_flouci_error_message_is_shown(self):
-        response = MagicMock()
-        response.json.return_value = {'detail': 'Authentication credentials were not provided.'}
-        self.assertEqual(self.flouci._parse_response_error(response), 'Authentication credentials were not provided.')
-        response.json.return_value = {'status': 'error', 'message': 'Amount too low', 'code': 'AMOUNT'}
-        self.assertEqual(self.flouci._parse_response_error(response), 'Amount too low (AMOUNT)')
-        response.json.side_effect = ValueError
-        response.text = 'Bad Gateway'
-        self.assertEqual(self.flouci._parse_response_error(response), 'Bad Gateway')
+        for content, text, expected in (
+            ({'detail': 'Authentication credentials were not provided.'}, '', 'Authentication credentials were not provided.'),
+            ({'status': 'error', 'message': 'Amount too low', 'code': 'AMOUNT'}, '', 'Amount too low (AMOUNT)'),
+            (ValueError, 'Bad Gateway', 'Bad Gateway'),
+        ):
+            with patch(REQUEST, return_value=self._response(content, status=403, text=text)):
+                with self.assertRaisesRegex(ValidationError, re.escape(expected)):
+                    self.flouci._flouci_make_request('POST', 'generate_payment', json={})
 
     def test_errors_inside_a_200_answer_are_raised(self):
         for content in (
@@ -50,17 +76,17 @@ class TestPaymentProvider(FlouciCommon):
             {'result': {'status': 404, 'message': 'Payment not found'}},
             {'detail': 'Throttled'},
             ['not', 'an', 'object'],
+            ValueError,
         ):
-            response = MagicMock()
-            response.json.return_value = content
+            with patch(REQUEST, return_value=self._response(content)):
+                with self.assertRaises(ValidationError):
+                    self.flouci._flouci_make_request('GET', 'verify_payment/x')
+        ok = {'success': True, 'result': {'status': 'SUCCESS'}}
+        with patch(REQUEST, return_value=self._response(ok)):
+            self.assertEqual(self.flouci._flouci_make_request('GET', 'verify_payment/x'), ok)
+
+    @mute_logger('odoo.addons.payment_flouci.models.payment_provider')
+    def test_unreachable_flouci_raises(self):
+        with patch(REQUEST, side_effect=requests.exceptions.ConnectionError):
             with self.assertRaises(ValidationError):
-                self.flouci._parse_response_content(response)
-        response = MagicMock()
-        response.json.return_value = {'success': True, 'result': {'status': 'SUCCESS'}}
-        self.assertEqual(self.flouci._parse_response_content(response), {'success': True, 'result': {'status': 'SUCCESS'}})
-
-    def test_flouci_is_the_default_payment_method(self):
-        self.assertEqual(self.flouci._get_default_payment_method_codes(), {'flouci'})
-
-    def test_full_refunds_are_supported(self):
-        self.assertEqual(self.flouci.support_refund, 'full_only')
+                self.flouci._flouci_make_request('GET', 'verify_payment/x')

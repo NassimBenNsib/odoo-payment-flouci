@@ -7,7 +7,7 @@ from odoo.tools import mute_logger
 from odoo.addons.payment_flouci.controllers.main import FlouciController
 from odoo.addons.payment_flouci.tests.common import FlouciCommon
 
-SEND = 'odoo.addons.payment.models.payment_provider.PaymentProvider._send_api_request'
+SEND = 'odoo.addons.payment_flouci.models.payment_provider.PaymentProvider._flouci_make_request'
 LINK = 'https://flouci.com/pay/Fl0uCi-PaYmEnT_42?lang=fr'
 MUTE = ('odoo.addons.payment.models.payment_transaction', 'odoo.addons.payment_flouci.models.payment_transaction')
 
@@ -88,7 +88,7 @@ class TestPaymentTransaction(FlouciCommon):
     @mute_logger(*MUTE)
     def test_odd_amount_text_does_not_crash(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, amount='\u00b2'))
+        tx._process_notification_data(dict(self.payment_data, amount='\u00b2'))
         self.assertEqual(tx.state, 'error')
 
     def test_redirect_form_keeps_the_link_parameters(self):
@@ -105,54 +105,54 @@ class TestPaymentTransaction(FlouciCommon):
 
     def test_successful_payment_confirms_the_transaction(self):
         tx = self._tx()
-        tx._process('flouci', self.payment_data)
+        tx._process_notification_data(self.payment_data)
         self.assertEqual(tx.state, 'done')
 
     def test_amount_given_as_text_is_understood(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, amount='1111110'))
+        tx._process_notification_data(dict(self.payment_data, amount='1111110'))
         self.assertEqual(tx.state, 'done')
 
     def test_pending_payment_keeps_it_pending(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, success=False, status='PENDING'))
+        tx._process_notification_data(dict(self.payment_data, success=False, status='PENDING'))
         self.assertEqual(tx.state, 'pending')
 
     def test_success_status_without_success_flag_is_not_confirmed(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, success=False))
+        tx._process_notification_data(dict(self.payment_data, success=False))
         self.assertEqual(tx.state, 'pending')
 
     def test_expired_payment_cancels_it(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, success=False, status='EXPIRED'))
+        tx._process_notification_data(dict(self.payment_data, success=False, status='EXPIRED'))
         self.assertEqual(tx.state, 'cancel')
 
     @mute_logger(*MUTE)
     def test_failed_payment_sets_an_error(self):
         for status in ('FAILURE', 'SYSTEM_FAILURE'):
             tx = self._create_transaction('redirect', reference=f'fail-{status}', provider_reference=f'p-{status}')
-            tx._process('flouci', dict(self.payment_data, success=False, status=status, developer_tracking_id=tx.reference))
+            tx._process_notification_data(dict(self.payment_data, success=False, status=status, developer_tracking_id=tx.reference))
             self.assertEqual(tx.state, 'error')
 
     def test_success_after_expiry_cancel_is_confirmed(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, success=False, status='EXPIRED'))
-        tx._process('flouci', self.payment_data)
+        tx._process_notification_data(dict(self.payment_data, success=False, status='EXPIRED'))
+        tx._process_notification_data(self.payment_data)
         self.assertEqual(tx.state, 'done')
 
     @mute_logger(*MUTE)
     def test_payment_for_another_order_is_refused(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, developer_tracking_id='SO999'))
+        tx._process_notification_data(dict(self.payment_data, developer_tracking_id='SO999'))
         self.assertEqual(tx.state, 'error')
 
     @mute_logger(*MUTE)
     def test_wrong_amount_stays_refused_when_processed_again(self):
         tx = self._tx()
         wrong = dict(self.payment_data, amount=100)
-        tx._process('flouci', wrong)
-        tx._process('flouci', wrong)
+        tx._process_notification_data(wrong)
+        tx._process_notification_data(wrong)
         self.assertEqual(tx.state, 'error')
 
     @mute_logger(*MUTE)
@@ -160,12 +160,12 @@ class TestPaymentTransaction(FlouciCommon):
         tx = self._tx()
         data = dict(self.payment_data)
         del data['amount']
-        tx._process('flouci', data)
-        tx._process('flouci', data)
+        tx._process_notification_data(data)
+        tx._process_notification_data(data)
         self.assertEqual(tx.state, 'error')
 
     @mute_logger(*MUTE)
     def test_unknown_status_changes_nothing(self):
         tx = self._tx()
-        tx._process('flouci', dict(self.payment_data, success=False, status='SOMETHING_NEW'))
+        tx._process_notification_data(dict(self.payment_data, success=False, status='SOMETHING_NEW'))
         self.assertEqual(tx.state, 'draft')
