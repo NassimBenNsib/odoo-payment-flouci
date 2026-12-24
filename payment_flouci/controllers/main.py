@@ -60,7 +60,8 @@ class FlouciController(http.Controller):
         """Update the transaction when Flouci notifies a payment.
 
         The notification must carry a valid X-Flouci-Signature, made with the private key of the
-        provider's app, and the payment is read again from Flouci before anything changes.
+        provider's app, and the payment is read again from Flouci before anything changes. An old
+        signature is accepted, because Flouci signs its retries with the original time.
 
         :return: 200 when handled, 401 for a bad signature, 500 to make Flouci retry.
         """
@@ -96,11 +97,15 @@ class FlouciController(http.Controller):
             if sep:
                 parts[key.strip()] = value.strip()
         timestamp, received = parts.get('t', ''), parts.get('v1', '')
-        if not timestamp.isdigit() or not re.fullmatch(r'[0-9a-fA-F]{64}', received):
-            return False
-        now = time.time() if now is None else now
-        if abs(now - int(timestamp)) > const.SIGNATURE_TOLERANCE_SECS:
+        if not re.fullmatch(r'[0-9]{1,12}', timestamp) or not re.fullmatch(r'[0-9a-fA-F]{64}', received):
             return False
         message = f'{timestamp}.payment_id={payment_id}&success={success}'
         expected = hmac.new(private_key.encode(), message.encode(), hashlib.sha256).hexdigest()
-        return hmac.compare_digest(expected, received.lower())
+        if not hmac.compare_digest(expected, received.lower()):
+            return False
+        # Flouci retries a failed delivery with its original signature, so an old but genuine
+        # signature is accepted. A replay can't do harm: the payment is read again from Flouci.
+        now = time.time() if now is None else now
+        if abs(now - int(timestamp)) > const.SIGNATURE_TOLERANCE_SECS:
+            _logger.info("Accepted a Flouci notification signed %d seconds ago.", now - int(timestamp))
+        return True

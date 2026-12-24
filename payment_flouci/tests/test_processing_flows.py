@@ -83,13 +83,42 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
             None,
             self._sign(self.payment_id, key='another-key'),
             self._sign(self.payment_id, success='False'),
-            self._sign(self.payment_id, timestamp=int(time.time()) - 600),
             't=abc,v1=zz',
+            't=\u00b2,v1=' + 'a' * 64,
+            't=' + '9' * 5000 + ',v1=' + 'a' * 64,
         ):
             with patch(SEND) as send:
                 response = self._get(FlouciController._webhook_url, params, signature)
             self.assertEqual(response.status_code, 401, signature)
             send.assert_not_called()
+        self.assertEqual(tx.state, 'draft')
+
+    @mute_logger(CONTROLLER_LOG)
+    def test_webhook_without_success_is_refused(self):
+        self._create_transaction('redirect', provider_reference=self.payment_id)
+        with patch(SEND) as send:
+            response = self._get(FlouciController._webhook_url, {'payment_id': self.payment_id}, self._sign(self.payment_id))
+        self.assertEqual(response.status_code, 401)
+        send.assert_not_called()
+
+    @mute_logger(CONTROLLER_LOG)
+    def test_retry_of_an_old_genuine_notification_is_still_handled(self):
+        # Flouci retries a failed delivery with its original signature. The signature is genuine
+        # and the payment is read again from Flouci, so an old one must not be refused.
+        tx = self._create_transaction('redirect', provider_reference=self.payment_id)
+        params = {'payment_id': self.payment_id, 'success': 'True'}
+        old = self._sign(self.payment_id, timestamp=int(time.time()) - 3600)
+        with patch(SEND, return_value=self._verify_response()):
+            response = self._get(FlouciController._webhook_url, params, old)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(tx.state, 'done')
+
+    @mute_logger(CONTROLLER_LOG)
+    def test_flouci_error_status_on_verify_leaves_the_transaction(self):
+        tx = self._create_transaction('redirect', provider_reference=self.payment_id)
+        with patch(SEND, side_effect=ValidationError('The payment provider rejected the request.\nNot found')):
+            response = self._get(FlouciController._return_url, {'payment_id': self.payment_id})
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(tx.state, 'draft')
 
     @mute_logger(CONTROLLER_LOG)

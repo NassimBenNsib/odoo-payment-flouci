@@ -1,3 +1,4 @@
+import re
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from odoo import _, models
@@ -27,6 +28,9 @@ class PaymentTransaction(models.Model):
             return res
 
         provider = self.provider_id
+        if self.currency_id.name not in const.SUPPORTED_CURRENCIES:
+            self._set_error(_("Flouci only takes payments in TND."))
+            return {}
         millimes = payment_utils.to_minor_currency_units(self.amount, self.currency_id)
         if millimes < const.MIN_AMOUNT_MILLIMES:
             self._set_error(_("Flouci only takes payments of 0.100 TND or more."))
@@ -99,7 +103,7 @@ class PaymentTransaction(models.Model):
             return value
         if isinstance(value, float) and value.is_integer():
             return int(value)
-        if isinstance(value, str) and value.strip().isdigit():
+        if isinstance(value, str) and re.fullmatch(r'[0-9]{1,15}', value.strip()):
             return int(value.strip())
         return None
 
@@ -168,6 +172,14 @@ class PaymentTransaction(models.Model):
             self._set_error(_("Flouci only refunds the full amount of a payment."))
             return
 
-        self._send_api_request('POST', 'refund_payment', json={'payment_id': source_tx.provider_reference})
+        content = self._send_api_request('POST', 'refund_payment', json={'payment_id': source_tx.provider_reference})
         self.provider_reference = source_tx.provider_reference
-        self._set_done()
+        # Only an explicit success means the money goes back to the customer.
+        result = content.get('result') if isinstance(content, dict) else None
+        if content.get('success') is True or (isinstance(result, dict) and result.get('success') is True):
+            self._set_done()
+            return
+        message = self.provider_id._flouci_error_message(content) if isinstance(content, dict) else None
+        if not message and isinstance(result, dict):
+            message = result.get('message') or result.get('status')
+        self._set_error(_("Flouci did not confirm the refund: %s", message or _("no confirmation in the answer")))

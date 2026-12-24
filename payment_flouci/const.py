@@ -18,7 +18,8 @@ MAX_SESSION_TIMEOUT_SECS = 7200
 # reaches the API.
 PAYMENT_ID_PATTERN = r'^[A-Za-z0-9_-]{1,100}$'
 
-# The webhook signature must be at most this old, in seconds.
+# Signatures older than this, in seconds, are logged. They are still accepted: Flouci retries with
+# the original signature, and every notification is checked again with the Flouci API.
 SIGNATURE_TOLERANCE_SECS = 300
 
 PAYMENT_STATUS_MAPPING = {

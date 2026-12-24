@@ -15,8 +15,8 @@ The module is called `payment_flouci`. It works like the payment providers that 
 ## What it does
 
 - **Redirect checkout.** Odoo creates the payment at Flouci and sends the customer to Flouci's page. Flouci brings the customer back to the Odoo payment status page.
-- **Signed webhook.** Flouci notifies Odoo when a payment finishes, so the order is confirmed even if the customer closes the tab before coming back. Odoo accepts the notification only if Flouci signed it with your private key in the last 5 minutes.
-- **Full refunds.** The **Refund** button on a confirmed payment asks Flouci to refund it.
+- **Signed webhook.** Flouci notifies Odoo when a payment finishes, so the order is confirmed even if the customer closes the tab before coming back. Odoo accepts the notification only if Flouci signed it with your private key.
+- **Full refunds.** With Invoicing installed, the **Refund** button on a Flouci payment asks Flouci to refund it.
 - **TND.** Amounts go to Flouci in millimes, rounded exactly to the millime. The minimum is 0.100 TND.
 - **Settings.** You can turn bank cards on or off (they are on by default) and set how long the payment page stays open.
 
@@ -25,8 +25,8 @@ The module is called `payment_flouci`. It works like the payment providers that 
 Odoo trusts nothing that arrives with the customer or the notification except a payment id, and only one it saved itself:
 
 1. The payment id must belong to a transaction this Odoo created with Flouci. Any other id is ignored without a call to Flouci.
-2. A notification must carry a valid `X-Flouci-Signature`: an HMAC-SHA256 made with your private key, no older than 5 minutes. A forged or replayed notification gets `401` and changes nothing.
-3. Odoo reads the payment again from Flouci with your keys. The payment must be a success, for **this transaction's reference** and **the same amount**. Otherwise the transaction goes to error and is never confirmed.
+2. A notification must carry a valid `X-Flouci-Signature`, an HMAC-SHA256 made with your private key. A forged notification gets `401` and changes nothing. An old signature is accepted, because Flouci signs its retries with the original time. Replaying a genuine notification does no harm: Odoo only reads the payment from Flouci again.
+3. Odoo reads the payment again from Flouci with your keys. It confirms the order only for a successful payment with **this transaction's reference** and **the same amount**. A payment with another reference or amount puts the transaction in error, and it can never be confirmed.
 
 These checks run on every call. Someone who copies the return link, reloads it, or sends Odoo another payment's id cannot confirm an order.
 
@@ -34,7 +34,7 @@ These checks run on every call. Someone who copies the return link, reloads it, 
 | --- | --- | --- |
 | Valid signature, payment checked | `200` | The transaction is updated |
 | Payment id unknown to Odoo | `200` | Nothing changes |
-| Signature missing, wrong or older than 5 minutes | `401` | Nothing changes |
+| Signature missing or wrong | `401` | Nothing changes |
 | Flouci unreachable, rate-limited or erroring | `500` | Nothing changes, and Flouci tries again later |
 
 ## Install
@@ -72,9 +72,9 @@ There is nothing to copy into Flouci: Odoo sends these URLs with every payment.
 
 ## Refunds
 
-Open the confirmed Flouci payment transaction and click **Refund**. Odoo asks Flouci to refund the **full amount**, because Flouci has no partial refunds. A partial refund is refused before Flouci is called.
+Refunds need the **Invoicing** app. Open the customer payment made with Flouci (for example from the invoice's **Payments**) and click **Refund**. Odoo asks Flouci to refund the **full amount**, because Flouci has no partial refunds. A partial refund is refused before Flouci is called.
 
-Flouci refunds are an exclusive feature that may have to be turned on for your account. When Flouci refuses a refund, for example with `REFUND_NOT_ALLOWED`, the refund transaction goes to error and shows Flouci's message.
+Flouci refunds are an exclusive feature that may have to be turned on for your account. Odoo marks a refund as done only when Flouci answers that it succeeded. Any other answer, for example `REFUND_NOT_ALLOWED`, puts the refund transaction in error with Flouci's message.
 
 ## Try it with the TEST APP
 
@@ -91,9 +91,9 @@ Test payments are kept by Flouci for 20 minutes and can be seen only through the
 - **Partial refunds.** Flouci only refunds full payments.
 - **Saved cards, manual capture and zero-amount checks.** The module doesn't use them, so Odoo hides Flouci wherever they are needed, for example when a customer adds a payment method in the portal.
 - **Other currencies.** Flouci takes TND only.
-- **Polling.** Odoo checks a payment when the customer comes back or when Flouci notifies it, and never loops on Flouci, which rate-limits lookups. A payment the customer abandons stays *pending* until Flouci reports it.
+- **Polling.** Odoo checks a payment when the customer comes back or when Flouci notifies it, and never loops on Flouci, which rate-limits lookups. A payment the customer abandons stays as it is, usually *draft*, until Flouci reports it.
 
-If Flouci confirms a payment after Odoo cancelled it as expired, Odoo still confirms it, because the customer has paid.
+If Flouci reports a success after an expiry or a failure, Odoo still confirms the order, because the customer has paid.
 
 ## Uninstall
 

@@ -75,6 +75,22 @@ class TestPaymentTransaction(FlouciCommon):
         self.assertEqual(values, {})
         self.assertEqual(tx.state, 'error')
 
+    @mute_logger(*MUTE)
+    def test_other_currency_is_never_sent_to_flouci(self):
+        eur = self.env.ref('base.EUR')
+        tx = self._create_transaction('redirect', currency_id=eur.id)
+        with patch(SEND) as send:
+            values = tx._get_specific_rendering_values({})
+        send.assert_not_called()
+        self.assertEqual(values, {})
+        self.assertEqual(tx.state, 'error')
+
+    @mute_logger(*MUTE)
+    def test_odd_amount_text_does_not_crash(self):
+        tx = self._tx()
+        tx._process('flouci', dict(self.payment_data, amount='\u00b2'))
+        self.assertEqual(tx.state, 'error')
+
     def test_redirect_form_keeps_the_link_parameters(self):
         tx = self._create_transaction('redirect')
         with patch(SEND, return_value=self._generated()):
