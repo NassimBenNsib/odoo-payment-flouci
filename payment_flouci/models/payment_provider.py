@@ -123,7 +123,11 @@ class PaymentProvider(models.Model):
         except ValueError:
             content = None
         if not response.ok:
-            error = (self._flouci_error_message(content) if content is not None else None) or response.text
+            error = (
+                (self._flouci_error_message(content) if content is not None else None)
+                or response.text
+                or _("HTTP error %s", response.status_code)
+            )
         else:
             error = self._flouci_error_message(content)
         if error:

@@ -90,3 +90,15 @@ class TestPaymentProvider(FlouciCommon):
         with patch(REQUEST, side_effect=requests.exceptions.ConnectionError):
             with self.assertRaises(ValidationError):
                 self.flouci._flouci_make_request('GET', 'verify_payment/x')
+
+    def test_payment_method_survives_a_module_upgrade(self):
+        # An upgrade must not reload the method record, which would switch it off again.
+        xmlid = self.env['ir.model.data'].search([
+            ('module', '=', 'payment_flouci'), ('name', '=', 'payment_method_flouci'),
+        ])
+        self.assertTrue(xmlid.noupdate)
+
+    def test_http_error_with_an_empty_body_raises(self):
+        with patch(REQUEST, return_value=self._response(ValueError, status=502, text='')):
+            with self.assertRaises(ValidationError):
+                self.flouci._flouci_make_request('POST', 'refund_payment', json={'payment_id': 'x'})
