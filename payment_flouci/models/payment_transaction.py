@@ -137,7 +137,7 @@ class PaymentTransaction(models.Model):
             if payment_data.get('success') is True:
                 # A transaction can be cancelled on expiry just before Flouci completes the
                 # payment: the customer has paid, so confirm it anyway.
-                self._set_done(extra_allowed_states=('cancel',))
+                self._set_done()
             else:
                 self._set_pending()
         elif status in const.PAYMENT_STATUS_MAPPING['pending']:

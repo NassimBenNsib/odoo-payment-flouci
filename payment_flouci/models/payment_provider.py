@@ -57,28 +57,16 @@ class PaymentProvider(models.Model):
 
     # === BUSINESS METHODS === #
 
-    def _get_supported_currencies(self):
-        """Override of `payment` to return TND, the only currency Flouci takes."""
-        supported_currencies = super()._get_supported_currencies()
-        if self.code == 'flouci':
-            supported_currencies = supported_currencies.filtered(
-                lambda c: c.name in const.SUPPORTED_CURRENCIES
-            )
-        return supported_currencies
-
-    def _get_default_payment_method_codes(self):
-        """Override of `payment` to return the default payment method codes."""
-        self.ensure_one()
-        if self.code != 'flouci':
-            return super()._get_default_payment_method_codes()
-        return const.DEFAULT_PAYMENT_METHOD_CODES
-
     @api.model
-    def _get_compatible_providers(self, *args, is_validation=False, **kwargs):
-        """Override of `payment` to hide Flouci for validation operations: Flouci cannot save
-        payment details, so it cannot authorize an amount of zero."""
-        providers = super()._get_compatible_providers(*args, is_validation=is_validation, **kwargs)
-        if is_validation:
+    def _get_compatible_providers(self, *args, currency_id=None, is_validation=False, **kwargs):
+        """Override of `payment` to hide Flouci for the currencies it does not take, and for
+        validation operations: Flouci cannot save payment details, so it cannot authorize an amount
+        of zero."""
+        providers = super()._get_compatible_providers(
+            *args, currency_id=currency_id, is_validation=is_validation, **kwargs
+        )
+        currency = self.env['res.currency'].browse(currency_id).exists()
+        if is_validation or (currency and currency.name not in const.SUPPORTED_CURRENCIES):
             providers = providers.filtered(lambda p: p.code != 'flouci')
         return providers
 

@@ -3,10 +3,10 @@
 # odoo-payment-flouci
 
 [![CI](https://github.com/NassimBenNsib/odoo-payment-flouci/actions/workflows/ci.yml/badge.svg)](https://github.com/NassimBenNsib/odoo-payment-flouci/actions/workflows/ci.yml)
-![Odoo 18](https://img.shields.io/badge/Odoo-18.0-714B67)
+![Odoo 16](https://img.shields.io/badge/Odoo-16.0-714B67)
 ![License LGPL-3](https://img.shields.io/badge/license-LGPL--3-blue)
 
-A [Flouci](https://flouci.com) payment provider for **Odoo 18**. Your customers pay in Tunisian dinars with their Flouci wallet or a bank card. They can pay in the eCommerce shop, from a quotation or sales order in the customer portal, or from a payment link on an invoice.
+A [Flouci](https://flouci.com) payment provider for **Odoo 16**. Your customers pay in Tunisian dinars with their Flouci wallet or a bank card. They can pay in the eCommerce shop, from a quotation or sales order in the customer portal, or from a payment link on an invoice.
 
 The module is called `payment_flouci`. It works like the payment providers that ship with Odoo. The customer goes to the Flouci payment page and comes back to Odoo. Odoo confirms the order only after reading the payment again from Flouci.
 
@@ -21,8 +21,10 @@ Each Odoo version has its own branch. Use the one that matches your Odoo:
 | 20.0 | [`20.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/20.0) | 20.0.1.0.0 |
 | 19.0 | [`19.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/19.0) (also `main`) | 19.0.1.0.0 |
 | 18.0 | [`18.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/18.0) | 18.0.1.0.0 |
+| 17.0 | [`17.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/17.0) | 17.0.1.0.0 |
+| 16.0 | [`16.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/16.0) | 16.0.1.0.0 |
 
-This is the `18.0` branch, for Odoo 18.
+This is the `16.0` branch, for Odoo 16.
 
 ## What it does
 
@@ -113,7 +115,7 @@ Uninstalling the module deletes the Flouci provider if it has no transactions. I
 
 ## Development
 
-The tests run in Odoo 18 and PostgreSQL 16 with Docker, the same way CI runs them:
+The tests run in Odoo 16 and PostgreSQL 16 with Docker, the same way CI runs them:
 
 ```sh
 docker compose -f tools/docker-compose.test.yml run --rm odoo

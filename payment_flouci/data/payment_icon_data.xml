@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+
+    <record id="payment_icon_flouci" model="payment.icon">
+        <field name="name">Flouci</field>
+        <field name="sequence">50</field>
+        <field name="image" type="base64" file="payment_flouci/static/img/flouci.png"/>
+    </record>
+
+</odoo>

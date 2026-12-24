@@ -16,10 +16,6 @@ REQUEST = 'odoo.addons.payment_flouci.models.payment_provider.requests.request'
 @tagged('post_install', '-at_install')
 class TestPaymentProvider(FlouciCommon):
 
-    def test_only_tnd_is_supported(self):
-        names = set(self.flouci.with_context(active_test=False)._get_supported_currencies().mapped('name'))
-        self.assertEqual(names, {'TND'})
-
     def test_hidden_for_other_currencies_and_validation(self):
         eur = self.env.ref('base.EUR')
         providers = self.env['payment.provider'].sudo()._get_compatible_providers(
@@ -30,9 +26,6 @@ class TestPaymentProvider(FlouciCommon):
             self.company.id, self.partner.id, 0.0, currency_id=self.currency.id, is_validation=True,
         )
         self.assertNotIn(self.flouci, providers)
-
-    def test_flouci_is_the_default_payment_method(self):
-        self.assertEqual(self.flouci._get_default_payment_method_codes(), {'flouci'})
 
     def test_full_refunds_are_supported(self):
         self.assertEqual(self.flouci.support_refund, 'full_only')
@@ -91,14 +84,10 @@ class TestPaymentProvider(FlouciCommon):
             with self.assertRaises(ValidationError):
                 self.flouci._flouci_make_request('GET', 'verify_payment/x')
 
-    def test_payment_method_survives_a_module_upgrade(self):
-        # An upgrade must not reload the method record, which would switch it off again.
-        xmlid = self.env['ir.model.data'].search([
-            ('module', '=', 'payment_flouci'), ('name', '=', 'payment_method_flouci'),
-        ])
-        self.assertTrue(xmlid.noupdate)
-
     def test_http_error_with_an_empty_body_raises(self):
         with patch(REQUEST, return_value=self._response(ValueError, status=502, text='')):
             with self.assertRaises(ValidationError):
                 self.flouci._flouci_make_request('POST', 'refund_payment', json={'payment_id': 'x'})
+
+    def test_flouci_icon_is_shown(self):
+        self.assertEqual(self.flouci.payment_icon_ids, self.env.ref('payment_flouci.payment_icon_flouci'))
