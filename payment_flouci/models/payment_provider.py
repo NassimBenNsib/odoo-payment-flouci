@@ -14,7 +14,7 @@ class PaymentProvider(models.Model):
     flouci_public_key = fields.Char(
         string="Flouci Public Key",
         help="The \"Jeton public\" of your Flouci app (Accepter en ligne > API). Use the TEST APP "
-             "keys in Test Mode.",
+             "keys while Live is off.",
         required_if_provider='flouci',
         copy=False,
     )
