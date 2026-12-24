@@ -12,6 +12,18 @@ The module is called `payment_flouci`. It works like the payment providers that 
 
 > This is an unofficial community module. It is not made or supported by Flouci or by Odoo S.A.
 
+## Odoo versions
+
+Each Odoo version has its own branch. Use the one that matches your Odoo:
+
+| Odoo | Branch | Module version |
+| --- | --- | --- |
+| 20.0 | [`20.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/20.0) | 20.0.1.0.0 |
+| 19.0 | [`19.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/19.0) (also `main`) | 19.0.1.0.0 |
+| 18.0 | [`18.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/18.0) | 18.0.1.0.0 |
+
+This is the `main` branch, which holds the Odoo 19 version.
+
 ## What it does
 
 - **Redirect checkout.** Odoo creates the payment at Flouci and sends the customer to Flouci's page. Flouci brings the customer back to the Odoo payment status page.
@@ -39,7 +51,7 @@ These checks run on every call. Someone who copies the return link, reloads it, 
 
 ## Install
 
-1. Copy the `payment_flouci` folder into your Odoo addons path. If you use Odoo.sh, add this repository as a submodule.
+1. Take the branch for your Odoo version (see above) and copy its `payment_flouci` folder into your Odoo addons path. If you use Odoo.sh, add this repository as a submodule.
 2. Restart Odoo, open **Apps**, click **Update Apps List**, search for *Flouci* and install **Payment Provider: Flouci**.
 
 The module depends only on `payment`. Install **eCommerce**, **Sales** or **Invoicing** as well, depending on where your customers will pay.
