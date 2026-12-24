@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="payment_method_flouci" model="payment.method">
+        <field name="name">Flouci</field>
+        <field name="code">flouci</field>
+        <field name="sequence">50</field>
+        <field name="active">False</field>
+        <field name="image" type="base64" file="payment_flouci/static/img/flouci.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">full_only</field>
+    </record>
+
+</odoo>

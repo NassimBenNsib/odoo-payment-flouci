@@ -1,0 +1,22 @@
+# Runs the module's tests in a throwaway Odoo 19 and PostgreSQL.
+#   docker compose -f tools/docker-compose.test.yml run --rm odoo
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+  odoo:
+    image: odoo:19.0
+    depends_on:
+      - db
+    volumes:
+      - ..:/mnt/extra-addons:ro
+    command: >
+      odoo --db_host=db --db_user=odoo --db_password=odoo -d flouci_test
+      --addons-path=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons
+      -i payment_flouci --test-tags /payment_flouci
+      --stop-after-init --log-level=test --without-demo=True
