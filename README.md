@@ -3,14 +3,26 @@
 # odoo-payment-flouci
 
 [![CI](https://github.com/NassimBenNsib/odoo-payment-flouci/actions/workflows/ci.yml/badge.svg)](https://github.com/NassimBenNsib/odoo-payment-flouci/actions/workflows/ci.yml)
-![Odoo 19](https://img.shields.io/badge/Odoo-19.0-714B67)
+![Odoo 20](https://img.shields.io/badge/Odoo-20.0-714B67)
 ![License LGPL-3](https://img.shields.io/badge/license-LGPL--3-blue)
 
-A [Flouci](https://flouci.com) payment provider for **Odoo 19**. Your customers pay in Tunisian dinars with their Flouci wallet or a bank card. They can pay in the eCommerce shop, from a quotation or sales order in the customer portal, or from a payment link on an invoice.
+A [Flouci](https://flouci.com) payment provider for **Odoo 20**. Your customers pay in Tunisian dinars with their Flouci wallet or a bank card. They can pay in the eCommerce shop, from a quotation or sales order in the customer portal, or from a payment link on an invoice.
 
 The module is called `payment_flouci`. It works like the payment providers that ship with Odoo. The customer goes to the Flouci payment page and comes back to Odoo. Odoo confirms the order only after reading the payment again from Flouci.
 
 > This is an unofficial community module. It is not made or supported by Flouci or by Odoo S.A.
+
+## Odoo versions
+
+Each Odoo version has its own branch. Use the one that matches your Odoo:
+
+| Odoo | Branch | Module version |
+| --- | --- | --- |
+| 20.0 | [`20.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/20.0) | 20.0.1.0.0 |
+| 19.0 | [`19.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/19.0) (also `main`) | 19.0.1.0.0 |
+| 18.0 | [`18.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/18.0) | 18.0.1.0.0 |
+
+This is the `20.0` branch, for Odoo 20.
 
 ## What it does
 
@@ -39,7 +51,7 @@ These checks run on every call. Someone who copies the return link, reloads it, 
 
 ## Install
 
-1. Copy the `payment_flouci` folder into your Odoo addons path. If you use Odoo.sh, add this repository as a submodule.
+1. Take the branch for your Odoo version (see above) and copy its `payment_flouci` folder into your Odoo addons path. If you use Odoo.sh, add this repository as a submodule.
 2. Restart Odoo, open **Apps**, click **Update Apps List**, search for *Flouci* and install **Payment Provider: Flouci**.
 
 The module depends only on `payment`. Install **eCommerce**, **Sales** or **Invoicing** as well, depending on where your customers will pay.
@@ -49,10 +61,10 @@ The module depends only on `payment`. Install **eCommerce**, **Sales** or **Invo
 1. In the Flouci dashboard, open **Accepter en ligne → API** and copy the **Jeton public** (public key) and the **Secret** (private key) of an app.
 2. In Odoo, go to **Accounting / Website › Configuration › Payment Providers** and open **Flouci**.
 3. Paste both keys.
-4. Set **State** to **Test Mode** with the keys of your Flouci **TEST APP**, or to **Enabled** with the keys of your production app. Then publish the provider.
+4. Leave **Live** off with the keys of your Flouci **TEST APP**, or turn it on with the keys of your production app. Then publish the provider.
 5. Make sure the **TND** currency is active in Odoo. Flouci only shows up for TND.
 
-Flouci has a single API address for test and live payments, so the key pair decides which one a payment is. Odoo's state does not switch it. Use the TEST APP keys in Test Mode.
+Flouci has a single API address for test and live payments, so the key pair decides which one a payment is. Odoo's **Live** switch does not change it. Use the TEST APP keys while **Live** is off.
 
 Flouci must be able to reach your Odoo over the internet. Odoo builds both URLs from `web.base.url`, so check that it is your public `https://` address:
 
@@ -101,7 +113,7 @@ Uninstalling the module deletes the Flouci provider if it has no transactions. I
 
 ## Development
 
-The tests run in Odoo 19 and PostgreSQL 16 with Docker, the same way CI runs them:
+The tests run in Odoo 20 and PostgreSQL 16 with Docker, the same way CI runs them:
 
 ```sh
 docker compose -f tools/docker-compose.test.yml run --rm odoo

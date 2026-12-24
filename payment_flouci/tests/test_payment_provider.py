@@ -16,18 +16,18 @@ class TestPaymentProvider(FlouciCommon):
 
     def test_hidden_for_other_currencies_and_validation(self):
         eur = self.env.ref('base.EUR')
-        providers = self.env['payment.provider'].sudo()._get_compatible_providers(
+        providers = self.env['payment.provider'].sudo()._find_available_providers(
             self.company.id, self.partner.id, self.amount, currency_id=eur.id,
         )
         self.assertNotIn(self.flouci, providers)
-        providers = self.env['payment.provider'].sudo()._get_compatible_providers(
+        providers = self.env['payment.provider'].sudo()._find_available_providers(
             self.company.id, self.partner.id, 0.0, currency_id=self.currency.id, is_validation=True,
         )
         self.assertNotIn(self.flouci, providers)
 
     def test_one_api_address_for_test_and_live(self):
         self.assertEqual(self.flouci._build_request_url('generate_payment'), const.API_URL + 'generate_payment')
-        self.flouci.state = 'enabled'
+        self.flouci.is_live = True
         self.assertEqual(self.flouci._build_request_url('generate_payment'), const.API_URL + 'generate_payment')
 
     def test_key_pair_header(self):

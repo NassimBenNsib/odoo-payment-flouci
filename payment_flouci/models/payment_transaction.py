@@ -1,7 +1,7 @@
 import re
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
-from odoo import _, models
+from odoo import models
 from odoo.exceptions import ValidationError
 from odoo.tools import urls
 
@@ -29,14 +29,14 @@ class PaymentTransaction(models.Model):
 
         provider = self.provider_id
         if self.currency_id.name not in const.SUPPORTED_CURRENCIES:
-            self._set_error(_("Flouci only takes payments in TND."))
+            self._set_error(self.env._("Flouci only takes payments in TND."))
             return {}
         millimes = payment_utils.to_minor_currency_units(self.amount, self.currency_id)
         if millimes < const.MIN_AMOUNT_MILLIMES:
-            self._set_error(_("Flouci only takes payments of 0.100 TND or more."))
+            self._set_error(self.env._("Flouci only takes payments of 0.100 TND or more."))
             return {}
         if len(self.reference) > const.MAX_TRACKING_ID_LENGTH:
-            self._set_error(_("The payment reference is too long for Flouci."))
+            self._set_error(self.env._("The payment reference is too long for Flouci."))
             return {}
 
         base_url = provider.get_base_url()
@@ -62,15 +62,15 @@ class PaymentTransaction(models.Model):
         link = result.get('link') if isinstance(result, dict) else None
         payment_id = result.get('payment_id') if isinstance(result, dict) else None
         if not (isinstance(link, str) and isinstance(payment_id, str) and payment_id):
-            self._set_error(_("Flouci did not return a payment page."))
+            self._set_error(self.env._("Flouci did not return a payment page."))
             return {}
 
         self.provider_reference = payment_id
-        # The redirect form is a GET form, which drops the query string of its action: pass the
-        # parameters as hidden inputs instead.
+        # A GET form drops the query string of its action: pass the parameters as hidden inputs.
         pay_url = urlsplit(link)
         return {
             'api_url': urlunsplit((pay_url.scheme, pay_url.netloc, pay_url.path, '', '')),
+            'http_method': 'get',
             'url_params': dict(parse_qsl(pay_url.query)),
         }
 
@@ -85,7 +85,7 @@ class PaymentTransaction(models.Model):
         content = self._send_api_request('GET', f'verify_payment/{self.provider_reference}')
         result = content.get('result') if isinstance(content, dict) else None
         if not isinstance(result, dict):
-            raise ValidationError(_("Unexpected answer from Flouci."))
+            raise ValidationError(self.env._("Unexpected answer from Flouci."))
         return {**result, 'success': content.get('success') is True, 'payment_id': self.provider_reference}
 
     def _extract_reference(self, provider_code, payment_data):
@@ -111,6 +111,8 @@ class PaymentTransaction(models.Model):
         """Override of `payment` to read the amount, which Flouci gives in millimes."""
         if self.provider_code != 'flouci':
             return super()._extract_amount_data(payment_data)
+        if self.operation == 'refund':
+            return None  # Flouci refunds only the full amount, checked before asking for it.
         millimes = self._flouci_millimes(payment_data.get('amount'))
         return {
             'amount': millimes / 1000 if millimes is not None else None,
@@ -123,12 +125,16 @@ class PaymentTransaction(models.Model):
         if self.provider_code != 'flouci':
             return super()._apply_updates(payment_data)
 
+        if self.operation == 'refund':
+            self._flouci_apply_refund(payment_data)
+            return
+
         if payment_data.get('developer_tracking_id') != self.reference:
             _logger.warning(
                 "Flouci payment %s does not belong to transaction %s.",
                 self.provider_reference, self.reference,
             )
-            self._set_error(_("The Flouci payment belongs to another order."))
+            self._set_error(self.env._("The Flouci payment belongs to another order."))
             return
 
         # `_process` checks the amount only when it first goes wrong: a transaction already in
@@ -139,7 +145,7 @@ class PaymentTransaction(models.Model):
             or millimes is None
             or millimes != payment_utils.to_minor_currency_units(self.amount, self.currency_id)
         ):
-            self._set_error(_("The Flouci payment does not match the amount of the transaction."))
+            self._set_error(self.env._("The Flouci payment does not match the amount of the transaction."))
             return
 
         status = str(payment_data.get('status') or '').upper()
@@ -153,9 +159,9 @@ class PaymentTransaction(models.Model):
         elif status in const.PAYMENT_STATUS_MAPPING['pending']:
             self._set_pending()
         elif status in const.PAYMENT_STATUS_MAPPING['cancel']:
-            self._set_canceled(_("The Flouci payment expired before it was paid."))
+            self._set_canceled(self.env._("The Flouci payment expired before it was paid."))
         elif status in const.PAYMENT_STATUS_MAPPING['error']:
-            self._set_error(_("Flouci refused the payment (status %s).", status))
+            self._set_error(self.env._("Flouci refused the payment (status %s).", status))
         else:
             _logger.warning(
                 "Received Flouci payment with unknown status %r for transaction %s.",
@@ -163,23 +169,39 @@ class PaymentTransaction(models.Model):
             )
 
     def _send_refund_request(self):
-        """Override of `payment` to ask Flouci for a refund, which is always of the full amount."""
+        """Override of `payment` to ask Flouci for a refund, which is always of the full amount.
+
+        :raise ValidationError: If the refund is partial or Flouci cannot be reached.
+        """
         if self.provider_code != 'flouci':
             return super()._send_refund_request()
 
         source_tx = self.source_transaction_id
         if self.currency_id.compare_amounts(-self.amount, source_tx.amount) != 0:
-            self._set_error(_("Flouci only refunds the full amount of a payment."))
-            return
+            raise ValidationError(self.env._("Flouci only refunds the full amount of a payment."))
 
         content = self._send_api_request('POST', 'refund_payment', json={'payment_id': source_tx.provider_reference})
-        self.provider_reference = source_tx.provider_reference
         # Only an explicit success means the money goes back to the customer.
         result = content.get('result') if isinstance(content, dict) else None
-        if content.get('success') is True or (isinstance(result, dict) and result.get('success') is True):
+        confirmed = content.get('success') is True or (isinstance(result, dict) and result.get('success') is True)
+        message = None
+        if not confirmed:
+            message = self.provider_id._flouci_error_message(content) if isinstance(content, dict) else None
+            if not message and isinstance(result, dict):
+                message = result.get('message') or result.get('status')
+        self._record({
+            'refund_confirmed': confirmed,
+            'message': message if isinstance(message, str) else None,
+            'payment_id': source_tx.provider_reference,
+        })
+
+    def _flouci_apply_refund(self, payment_data):
+        """Update a refund transaction from the answer Flouci gave to the refund request."""
+        self.provider_reference = payment_data.get('payment_id') or self.source_transaction_id.provider_reference
+        if payment_data.get('refund_confirmed') is True:
             self._set_done()
             return
-        message = self.provider_id._flouci_error_message(content) if isinstance(content, dict) else None
-        if not message and isinstance(result, dict):
-            message = result.get('message') or result.get('status')
-        self._set_error(_("Flouci did not confirm the refund: %s", message or _("no confirmation in the answer")))
+        self._set_error(self.env._(
+            "Flouci did not confirm the refund: %s",
+            payment_data.get('message') or self.env._("no confirmation in the answer"),
+        ))

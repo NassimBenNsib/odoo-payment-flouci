@@ -20,6 +20,7 @@ class TestRefund(FlouciCommon):
         tx = self._paid_tx()
         with patch(SEND, return_value={'success': True, 'result': {'success': True}}) as send:
             tx.action_refund()
+        self._run_processing()
         self.assertEqual(send.call_args.args[:2], ('POST', 'refund_payment'))
         self.assertEqual(send.call_args.kwargs['json'], {'payment_id': self.payment_id})
         refund = tx.child_transaction_ids
@@ -31,6 +32,7 @@ class TestRefund(FlouciCommon):
         tx = self._paid_tx()
         with patch(SEND, side_effect=ValidationError('REFUND_NOT_ALLOWED')):
             tx.action_refund()
+        self._run_processing()
         self.assertEqual(tx.child_transaction_ids.state, 'error')
 
     @mute_logger('odoo.addons.payment.models.payment_transaction')
@@ -51,4 +53,5 @@ class TestRefund(FlouciCommon):
             tx = self._create_transaction('redirect', reference=f'R{len(answer)}-{id(answer)}'[:20], state='done', provider_reference=self.payment_id)
             with patch(SEND, return_value=answer):
                 tx.action_refund()
+            self._run_processing()
             self.assertEqual(tx.child_transaction_ids.state, 'error', answer)

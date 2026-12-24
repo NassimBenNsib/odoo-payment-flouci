@@ -69,10 +69,10 @@ class PaymentProvider(models.Model):
         return const.DEFAULT_PAYMENT_METHOD_CODES
 
     @api.model
-    def _get_compatible_providers(self, *args, is_validation=False, report=None, **kwargs):
+    def _find_available_providers(self, *args, is_validation=False, report=None, **kwargs):
         """Override of `payment` to hide Flouci for validation operations: Flouci cannot save
         payment details, so it cannot authorize an amount of zero."""
-        providers = super()._get_compatible_providers(
+        providers = super()._find_available_providers(
             *args, is_validation=is_validation, report=report, **kwargs
         )
         if is_validation:

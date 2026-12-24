@@ -10,6 +10,8 @@ class FlouciCommon(PaymentCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Run the real `_process`: these tests check how Flouci payments update transactions.
+        cls.enable_process_patcher = False
 
         cls.currency = cls.env.ref('base.TND')
         cls.currency.active = True

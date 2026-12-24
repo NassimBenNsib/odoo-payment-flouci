@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, '18.0', '19.0', '20.0']
   pull_request:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    name: Odoo 19 tests
+    name: Odoo 20 tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

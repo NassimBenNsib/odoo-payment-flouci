@@ -10,10 +10,10 @@
                 <group invisible="code != 'flouci'" name="flouci_credentials">
                     <field name="flouci_public_key"
                            string="Public Key"
-                           required="code == 'flouci' and state != 'disabled'"/>
+                           required="code == 'flouci' and is_live"/>
                     <field name="flouci_private_key"
                            string="Private Key"
-                           required="code == 'flouci' and state != 'disabled'"
+                           required="code == 'flouci' and is_live"
                            password="True"/>
                 </group>
             </group>

@@ -4,10 +4,9 @@
     <record id="payment_provider_flouci" model="payment.provider">
         <field name="name">Flouci</field>
         <field name="code">flouci</field>
-        <field name="image_128" type="base64" file="payment_flouci/static/description/icon.png"/>
+        <field name="image_128" type="bytes" file="payment_flouci/static/description/icon.png"/>
         <field name="module_id" ref="base.module_payment_flouci"/>
-        <field name="payment_method_ids" eval="[Command.set([ref('payment_method_flouci')])]"/>
-        <field name="redirect_form_view_id" ref="redirect_form"/>
+        <field name="redirect_form_view_id" ref="payment.generic_redirect_form"/>
     </record>
 
 </odoo>

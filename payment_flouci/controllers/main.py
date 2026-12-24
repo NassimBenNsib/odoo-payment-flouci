@@ -40,7 +40,7 @@ class FlouciController(http.Controller):
 
         :raise ValidationError: If Flouci cannot be reached or reports an error.
         """
-        tx_sudo._process('flouci', tx_sudo._flouci_fetch_payment())
+        tx_sudo._record(tx_sudo._flouci_fetch_payment())
 
     @http.route(_return_url, type='http', methods=['GET'], auth='public', csrf=False, save_session=False)
     def flouci_return(self, payment_id=None, **_kwargs):

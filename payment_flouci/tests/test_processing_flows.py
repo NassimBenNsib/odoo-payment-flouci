@@ -29,6 +29,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         with patch(SEND, return_value=self._verify_response()) as send:
             response = self._get(FlouciController._return_url, {'payment_id': self.payment_id})
         self.assertEqual(send.call_args.args[:2], ('GET', f'verify_payment/{self.payment_id}'))
+        self._run_processing()
         self.assertEqual(tx.state, 'done')
         self.assertTrue(response.url.endswith('/payment/status'))
 
@@ -38,6 +39,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         with patch(SEND) as send:
             response = self._get(FlouciController._return_url, {'payment_id': 'someone-elses'})
         send.assert_not_called()
+        self._run_processing()
         self.assertEqual(tx.state, 'draft')
         self.assertEqual(response.status_code, 200)
 
@@ -52,6 +54,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         tx = self._create_transaction('redirect', provider_reference=self.payment_id)
         with patch(SEND, side_effect=ValidationError('down')):
             response = self._get(FlouciController._return_url, {'payment_id': self.payment_id})
+        self._run_processing()
         self.assertEqual(tx.state, 'draft')
         self.assertTrue(response.url.endswith('/payment/status'))
 
@@ -60,6 +63,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         tx = self._create_transaction('redirect', provider_reference=self.payment_id)
         with patch(SEND, return_value={'success': True}):
             response = self._get(FlouciController._return_url, {'payment_id': self.payment_id})
+        self._run_processing()
         self.assertEqual(tx.state, 'draft')
         self.assertEqual(response.status_code, 200)
 
@@ -73,6 +77,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
             response = self._get(FlouciController._webhook_url, params, self._sign(self.payment_id))
         self.assertEqual(response.status_code, 200)
         send.assert_called_once()
+        self._run_processing()
         self.assertEqual(tx.state, 'done')
 
     @mute_logger(CONTROLLER_LOG)
@@ -91,6 +96,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
                 response = self._get(FlouciController._webhook_url, params, signature)
             self.assertEqual(response.status_code, 401, signature)
             send.assert_not_called()
+        self._run_processing()
         self.assertEqual(tx.state, 'draft')
 
     @mute_logger(CONTROLLER_LOG)
@@ -111,6 +117,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         with patch(SEND, return_value=self._verify_response()):
             response = self._get(FlouciController._webhook_url, params, old)
         self.assertEqual(response.status_code, 200)
+        self._run_processing()
         self.assertEqual(tx.state, 'done')
 
     @mute_logger(CONTROLLER_LOG)
@@ -119,6 +126,7 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         with patch(SEND, side_effect=ValidationError('The payment provider rejected the request.\nNot found')):
             response = self._get(FlouciController._return_url, {'payment_id': self.payment_id})
         self.assertEqual(response.status_code, 200)
+        self._run_processing()
         self.assertEqual(tx.state, 'draft')
 
     @mute_logger(CONTROLLER_LOG)
@@ -136,4 +144,5 @@ class TestProcessingFlows(FlouciCommon, PaymentHttpCommon):
         with patch(SEND, side_effect=ValidationError('rate limited')):
             response = self._get(FlouciController._webhook_url, params, self._sign(self.payment_id))
         self.assertEqual(response.status_code, 500)
+        self._run_processing()
         self.assertEqual(tx.state, 'draft')
