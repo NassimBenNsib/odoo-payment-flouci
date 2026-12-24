@@ -64,3 +64,10 @@ class TestPaymentProvider(FlouciCommon):
 
     def test_full_refunds_are_supported(self):
         self.assertEqual(self.flouci.support_refund, 'full_only')
+
+    def test_payment_method_survives_a_module_upgrade(self):
+        # An upgrade must not reload the method record, which would switch it off again.
+        xmlid = self.env['ir.model.data'].search([
+            ('module', '=', 'payment_flouci'), ('name', '=', 'payment_method_flouci'),
+        ])
+        self.assertTrue(xmlid.noupdate)

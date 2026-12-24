@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Upgrading the module no longer switches its payment method off.
+
 ### Added
 
 - Flouci payment provider for Odoo 19 (`payment_flouci` 19.0.1.0.0).
