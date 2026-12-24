@@ -21,6 +21,8 @@ Each Odoo version has its own branch. Use the one that matches your Odoo:
 | 20.0 | [`20.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/20.0) | 20.0.1.0.0 |
 | 19.0 | [`19.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/19.0) (also `main`) | 19.0.1.0.0 |
 | 18.0 | [`18.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/18.0) | 18.0.1.0.0 |
+| 17.0 | [`17.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/17.0) | 17.0.1.0.0 |
+| 16.0 | [`16.0`](https://github.com/NassimBenNsib/odoo-payment-flouci/tree/16.0) | 16.0.1.0.0 |
 
 This is the `18.0` branch, for Odoo 18.
 
